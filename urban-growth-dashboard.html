@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Urban Growth Intelligence — Predictive Real Estate Analytics</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0c10;
+    --bg2: #111318;
+    --bg3: #181b22;
+    --bg4: #1f232d;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #eef0f5;
+    --text2: #8b92a5;
+    --text3: #555f75;
+    --accent: #00e5a0;
+    --accent2: #f5a623;
+    --accent3: #6c8fff;
+    --red: #ff5e5e;
+    --green: #00e5a0;
+    --amber: #f5a623;
+    --blue: #6c8fff;
+    --critical: #ff5e5e;
+    --high: #f5a623;
+    --medium: #00e5a0;
+    --watch: #6c8fff;
+    --font: 'DM Sans', sans-serif;
+    --font2: 'Space Grotesk', sans-serif;
+    --radius: 10px;
+    --radius2: 16px;
+    --sidebar: 240px;
+    --topbar: 64px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.5; }
+
+  /* LAYOUT */
+  .shell { display: grid; grid-template-columns: var(--sidebar) 1fr; grid-template-rows: var(--topbar) 1fr; height: 100vh; }
+
+  /* TOPBAR */
+  .topbar {
+    grid-column: 1 / -1;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px;
+    gap: 16px;
+    position: relative; z-index: 100;
+  }
+  .topbar-brand { display: flex; align-items: center; gap: 12px; }
+  .brand-icon { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), #00a572); display: flex; align-items: center; justify-content: center; }
+  .brand-icon svg { width: 18px; height: 18px; fill: #0a0c10; }
+  .brand-name { font-family: var(--font2); font-size: 16px; font-weight: 700; color: var(--text); }
+  .brand-sub { font-size: 11px; color: var(--text3); letter-spacing: 0.05em; }
+  .topbar-center { flex: 1; display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+
+  .pill-select {
+    background: var(--bg3); border: 1px solid var(--border2); color: var(--text);
+    font-family: var(--font); font-size: 12px; padding: 6px 12px;
+    border-radius: 20px; outline: none; cursor: pointer; appearance: none;
+    -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238b92a5' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px;
+    transition: border-color 0.2s;
+  }
+  .pill-select:hover { border-color: var(--accent); }
+
+  .live-badge { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--accent); font-weight: 500; }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 1.8s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(1.3)} }
+
+  .update-time { font-size: 11px; color: var(--text3); }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: var(--bg2); border-right: 1px solid var(--border);
+    padding: 20px 0; display: flex; flex-direction: column; overflow: hidden;
+    position: relative; z-index: 50;
+  }
+  .nav-section { padding: 0 12px 8px; font-size: 10px; font-weight: 600; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; margin-top: 8px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; padding: 9px 16px; cursor: pointer;
+    color: var(--text2); font-size: 13px; font-weight: 500;
+    transition: all 0.15s; border-left: 3px solid transparent; margin: 1px 0;
+  }
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+  .nav-item.active { background: rgba(0,229,160,0.08); color: var(--accent); border-left-color: var(--accent); }
+  .nav-icon { width: 16px; height: 16px; opacity: 0.7; flex-shrink: 0; }
+  .nav-item.active .nav-icon { opacity: 1; }
+
+  .sidebar-footer { margin-top: auto; padding: 16px; }
+  .sidebar-ai-btn {
+    width: 100%; padding: 10px; border-radius: var(--radius); border: 1px solid rgba(0,229,160,0.3);
+    background: rgba(0,229,160,0.06); color: var(--accent); font-family: var(--font); font-size: 12px;
+    font-weight: 500; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: all 0.2s;
+  }
+  .sidebar-ai-btn:hover { background: rgba(0,229,160,0.12); }
+
+  /* MAIN */
+  .main { overflow-y: auto; overflow-x: hidden; background: var(--bg); }
+  .main::-webkit-scrollbar { width: 6px; }
+  .main::-webkit-scrollbar-track { background: transparent; }
+  .main::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 3px; }
+
+  /* VIEWS */
+  .view { display: none; padding: 20px; }
+  .view.active { display: block; }
+
+  /* PAGE HEADER */
+  .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+  .page-title { font-family: var(--font2); font-size: 22px; font-weight: 700; color: var(--text); }
+  .page-sub { font-size: 12px; color: var(--text3); margin-top: 3px; }
+  .page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* BUTTONS */
+  .btn { padding: 8px 16px; border-radius: var(--radius); font-family: var(--font); font-size: 12px; font-weight: 500; cursor: pointer; border: 1px solid var(--border2); background: var(--bg3); color: var(--text2); transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn:hover { border-color: var(--border2); background: var(--bg4); color: var(--text); }
+  .btn-accent { background: var(--accent); border-color: var(--accent); color: #0a0c10; font-weight: 600; }
+  .btn-accent:hover { background: #00cc8d; border-color: #00cc8d; color: #0a0c10; }
+  .btn-sm { padding: 5px 12px; font-size: 11px; }
+
+  /* KPI CARDS */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .kpi-card {
+    background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius2);
+    padding: 18px 20px; position: relative; overflow: hidden; transition: border-color 0.2s;
+  }
+  .kpi-card:hover { border-color: var(--border2); }
+  .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; border-radius: var(--radius2) var(--radius2) 0 0; }
+  .kpi-card.green::before { background: var(--green); }
+  .kpi-card.amber::before { background: var(--amber); }
+  .kpi-card.blue::before { background: var(--blue); }
+  .kpi-card.red::before { background: var(--red); }
+  .kpi-label { font-size: 11px; color: var(--text3); font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 8px; }
+  .kpi-val { font-family: var(--font2); font-size: 28px; font-weight: 700; color: var(--text); line-height: 1; }
+  .kpi-sub { font-size: 11px; color: var(--text3); margin-top: 6px; }
+  .kpi-trend { font-size: 11px; font-weight: 500; }
+  .kpi-trend.up { color: var(--green); }
+  .kpi-trend.warn { color: var(--amber); }
+
+  /* GRID LAYOUTS */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .main-aside { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .two-col, .three-col, .main-aside { grid-template-columns: 1fr; } }
+
+  /* CARDS */
+  .card {
+    background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius2);
+    padding: 20px; overflow: hidden;
+  }
+  .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--text); letter-spacing: 0.02em; }
+  .card-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  /* ZONES TABLE */
+  .zone-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); cursor: pointer; transition: all 0.15s; border-radius: 6px; }
+  .zone-row:hover { background: var(--bg3); padding-left: 8px; padding-right: 8px; }
+  .zone-row:last-child { border-bottom: none; }
+  .zone-rank { width: 22px; font-size: 11px; color: var(--text3); font-weight: 600; text-align: center; flex-shrink: 0; }
+  .zone-name { flex: 1; font-size: 13px; font-weight: 500; color: var(--text); }
+  .zone-loc { font-size: 11px; color: var(--text3); }
+  .zone-bar-wrap { width: 80px; height: 5px; background: var(--bg4); border-radius: 99px; overflow: hidden; flex-shrink: 0; }
+  .zone-bar { height: 100%; border-radius: 99px; transition: width 0.4s; }
+  .zone-score { font-family: var(--font2); font-size: 13px; font-weight: 700; min-width: 32px; text-align: right; flex-shrink: 0; }
+
+  /* STATUS BADGES */
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 10px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+  .badge-critical { background: rgba(255,94,94,0.15); color: var(--critical); border: 1px solid rgba(255,94,94,0.3); }
+  .badge-high { background: rgba(245,166,35,0.15); color: var(--high); border: 1px solid rgba(245,166,35,0.3); }
+  .badge-medium { background: rgba(0,229,160,0.12); color: var(--medium); border: 1px solid rgba(0,229,160,0.25); }
+  .badge-watch { background: rgba(108,143,255,0.12); color: var(--watch); border: 1px solid rgba(108,143,255,0.25); }
+
+  /* ZONE DETAIL */
+  .zone-detail-header { padding: 16px 0 12px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+  .zone-detail-name { font-family: var(--font2); font-size: 17px; font-weight: 700; color: var(--text); }
+  .zone-stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+  .zone-stat { background: var(--bg3); border-radius: var(--radius); padding: 10px 12px; }
+  .zone-stat-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.07em; }
+  .zone-stat-val { font-family: var(--font2); font-size: 18px; font-weight: 700; color: var(--text); margin-top: 2px; }
+
+  /* CHIPS */
+  .chip { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 11px; background: var(--bg4); color: var(--text2); border: 1px solid var(--border); margin: 2px; }
+
+  /* HEATMAP */
+  .heat-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .heat-cell { border-radius: 8px; padding: 10px 6px; text-align: center; cursor: pointer; transition: transform 0.15s; }
+  .heat-cell:hover { transform: scale(1.05); }
+  .heat-cell-name { font-size: 9px; font-weight: 600; letter-spacing: 0.02em; line-height: 1.2; margin-bottom: 4px; }
+  .heat-cell-val { font-family: var(--font2); font-size: 15px; font-weight: 700; }
+
+  /* INFRA LIST */
+  .infra-row { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .infra-row:last-child { border-bottom: none; }
+  .infra-icon { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .infra-body { flex: 1; }
+  .infra-title { font-size: 13px; font-weight: 500; color: var(--text); }
+  .infra-desc { font-size: 12px; color: var(--text3); margin-top: 2px; }
+  .infra-meta { display: flex; gap: 12px; margin-top: 5px; font-size: 11px; color: var(--text3); }
+  .infra-budget { color: var(--amber); font-weight: 500; }
+  .infra-date { color: var(--blue); }
+
+  /* MAP */
+  #leaflet-map { width: 100%; height: 420px; border-radius: var(--radius); overflow: hidden; }
+  .leaflet-container { background: #111318 !important; }
+  .custom-marker { background: transparent; border: none; }
+  .marker-pin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.4); cursor: pointer; transition: transform 0.2s; }
+  .marker-pin:hover { transform: scale(1.4); }
+
+  /* WEIGHT SLIDERS */
+  .weight-row { margin-bottom: 14px; }
+  .weight-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--text2); margin-bottom: 6px; }
+  .weight-val { font-weight: 600; color: var(--accent); }
+  input[type=range] { width: 100%; appearance: none; -webkit-appearance: none; height: 4px; border-radius: 2px; background: var(--bg4); outline: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg2); cursor: pointer; }
+  input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg2); cursor: pointer; }
+
+  /* CHARTS */
+  .chart-wrap { position: relative; }
+
+  /* DATA TABLE */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .data-table th { padding: 8px 12px; text-align: left; font-size: 10px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.07em; border-bottom: 1px solid var(--border2); }
+  .data-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text2); vertical-align: middle; }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: var(--bg3); color: var(--text); }
+  .data-table .number { font-family: var(--font2); color: var(--text); font-weight: 500; }
+  .data-table .pos { color: var(--green); }
+  .data-table .zone-name-cell { color: var(--text); font-weight: 500; }
+
+  /* SCROLLABLE */
+  .scroll-area { overflow-y: auto; max-height: 360px; }
+  .scroll-area::-webkit-scrollbar { width: 4px; }
+  .scroll-area::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 2px; }
+
+  /* CHART LEGEND */
+  .chart-legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text3); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+  /* LOADING */
+  .loading-overlay { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; transition: opacity 0.5s; }
+  .loading-logo { font-family: var(--font2); font-size: 28px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+  .loading-sub { font-size: 13px; color: var(--text3); margin-bottom: 32px; }
+  .loading-bar-wrap { width: 200px; height: 3px; background: var(--bg4); border-radius: 2px; overflow: hidden; }
+  .loading-bar { height: 100%; background: var(--accent); border-radius: 2px; animation: loadbar 1.8s ease-in-out forwards; }
+  @keyframes loadbar { 0%{width:0%} 100%{width:100%} }
+  .loading-step { font-size: 11px; color: var(--text3); margin-top: 12px; height: 16px; }
+
+  /* TOOLTIP */
+  .tooltip-popup { position: fixed; background: var(--bg2); border: 1px solid var(--border2); border-radius: var(--radius); padding: 10px 14px; font-size: 12px; pointer-events: none; z-index: 9000; box-shadow: var(--shadow); max-width: 200px; display: none; }
+
+  /* AI PANEL */
+  .ai-panel { background: rgba(0,229,160,0.04); border: 1px solid rgba(0,229,160,0.2); border-radius: var(--radius2); padding: 16px; margin-top: 16px; }
+  .ai-panel-title { font-size: 12px; font-weight: 600; color: var(--accent); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+  .ai-suggestion { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; font-size: 12px; color: var(--text2); cursor: pointer; margin-bottom: 6px; transition: all 0.15s; display: flex; align-items: center; justify-content: space-between; }
+  .ai-suggestion:hover { border-color: var(--accent); color: var(--text); background: var(--bg4); }
+  .ai-suggestion:last-child { margin-bottom: 0; }
+
+  /* NOTIFICATION */
+  .notif { position: fixed; bottom: 24px; right: 24px; background: var(--bg2); border: 1px solid var(--border2); border-radius: var(--radius); padding: 12px 16px; font-size: 12px; color: var(--text); z-index: 9999; box-shadow: var(--shadow); display: flex; align-items: center; gap: 10px; opacity: 0; transform: translateY(10px); transition: all 0.25s; pointer-events: none; }
+  .notif.show { opacity: 1; transform: translateY(0); }
+  .notif-icon { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+
+  /* SCROLLBAR for main */
+  .main { scrollbar-width: thin; scrollbar-color: var(--bg4) transparent; }
+
+  /* RESPONSIVE */
+  @media (max-width: 768px) {
+    .shell { grid-template-columns: 1fr; grid-template-rows: var(--topbar) auto 1fr; }
+    .sidebar { display: none; }
+    :root { --sidebar: 0px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Loading Screen -->
+<div class="loading-overlay" id="loading">
+  <div style="text-align:center;">
+    <div style="width:48px;height:48px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#00a572);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="#0a0c10"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+    </div>
+    <div class="loading-logo">Urban Growth Intelligence</div>
+    <div class="loading-sub">Predictive Real Estate Analytics Engine</div>
+    <div class="loading-bar-wrap"><div class="loading-bar"></div></div>
+    <div class="loading-step" id="load-step">Initializing data sources…</div>
+  </div>
+</div>
+
+<div class="tooltip-popup" id="tooltip"></div>
+<div class="notif" id="notif"><div class="notif-icon"></div><span id="notif-text"></span></div>
+
+<div class="shell">
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">UGI Dashboard</div>
+        <div class="brand-sub">v2.4 · Problem Statement 3</div>
+      </div>
+    </div>
+    <div class="topbar-center">
+      <select class="pill-select" id="city-sel" onchange="onCityChange()">
+        <option value="bengaluru">Bengaluru Metro</option>
+        <option value="pune">Pune MMR</option>
+        <option value="hyderabad">Hyderabad HMDA</option>
+        <option value="delhi">Delhi NCR</option>
+        <option value="mumbai">Mumbai MMR</option>
+      </select>
+      <select class="pill-select" id="horizon-sel" onchange="recalcGVS()">
+        <option value="24">24-month</option>
+        <option value="36">36-month</option>
+        <option value="60" selected>60-month</option>
+      </select>
+      <select class="pill-select" id="status-filter" onchange="filterZones()">
+        <option value="all">All zones</option>
+        <option value="critical">Critical only</option>
+        <option value="high">High growth</option>
+        <option value="medium">Medium</option>
+        <option value="watch">Watch list</option>
+      </select>
+    </div>
+    <div class="topbar-right">
+      <div class="live-badge"><div class="live-dot"></div>Live</div>
+      <div class="update-time" id="update-time"></div>
+      <button class="btn btn-sm btn-accent" onclick="simulateRefresh()">↻ Refresh</button>
+    </div>
+  </header>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="nav-section">Analytics</div>
+    <div class="nav-item active" onclick="showView('overview', this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
+      Overview
+    </div>
+    <div class="nav-item" onclick="showView('hotspots', this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="3"/><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      Hotspot Zones
+    </div>
+    <div class="nav-item" onclick="showView('heatmap', this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="3" height="3" rx="0.5"/><rect x="5" y="1" width="3" height="3" rx="0.5" opacity="0.7"/><rect x="9" y="1" width="3" height="3" rx="0.5" opacity="0.5"/><rect x="1" y="5" width="3" height="3" rx="0.5" opacity="0.9"/><rect x="5" y="5" width="3" height="3" rx="0.5"/><rect x="9" y="5" width="3" height="3" rx="0.5" opacity="0.6"/></svg>
+      Growth Heatmap
+    </div>
+    <div class="nav-item" onclick="showView('map', this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a4 4 0 0 1 4 4c0 3-4 10-4 10S4 8 4 5a4 4 0 0 1 4-4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>
+      Geo Map
+    </div>
+    <div class="nav-section" style="margin-top:12px;">Market Intel</div>
+    <div class="nav-item" onclick="showView('trends', this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="1,12 5,7 9,9 15,3"/></svg>
+      Price Trends
+    </div>
+    <div class="nav-item" onclick="showView('infra', this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="10" width="3" height="4"/><rect x="6" y="7" width="3" height="7"/><rect x="10" y="4" width="3" height="10" opacity="0.8"/><rect x="1" y="14" width="14" height="1" rx="0.5"/></svg>
+      Infrastructure
+    </div>
+    <div class="nav-item" onclick="showView('compare', this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="4" width="6" height="1"/><rect x="1" y="7" width="6" height="1"/><rect x="1" y="10" width="6" height="1"/><rect x="9" y="3" width="6" height="1" opacity="0.7"/><rect x="9" y="6" width="6" height="1" opacity="0.8"/><rect x="9" y="9" width="6" height="1"/><rect x="9" y="12" width="6" height="1" opacity="0.6"/></svg>
+      Compare Zones
+    </div>
+    <div class="nav-section" style="margin-top:12px;">Config</div>
+    <div class="nav-item" onclick="showView('weights', this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="2"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.2 3.2l1.4 1.4M11.4 11.4l1.4 1.4M3.2 12.8l1.4-1.4M11.4 4.6l1.4-1.4"/></svg>
+      GVS Calibration
+    </div>
+    <div class="sidebar-footer">
+      <div style="font-size:10px;color:var(--text3);text-align:center;margin-bottom:8px;">Data sources active</div>
+      <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:12px;">
+        <span class="badge badge-medium" style="font-size:9px;">Municipal</span>
+        <span class="badge badge-medium" style="font-size:9px;">99acres</span>
+        <span class="badge badge-medium" style="font-size:9px;">MagicBricks</span>
+      </div>
+      <button class="sidebar-ai-btn" onclick="showNotif('AI analysis module loaded — ask any question about the market data')">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1zm0 3a1 1 0 0 0-1 1v3a1 1 0 0 0 2 0V5a1 1 0 0 0-1-1zm0 7a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/></svg>
+        AI Analyst
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+
+    <!-- ===== OVERVIEW ===== -->
+    <div class="view active" id="view-overview">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Market Overview</div>
+          <div class="page-sub" id="overview-city-sub">Bengaluru Metro — 60-month investment horizon</div>
+        </div>
+        <div class="page-actions">
+          <button class="btn" onclick="showView('infra', document.querySelector('.nav-item:nth-child(8)'))">Infrastructure alerts</button>
+          <button class="btn btn-accent" onclick="exportData()">↓ Export Report</button>
+        </div>
+      </div>
+      <div class="kpi-grid" id="kpi-grid"></div>
+      <div class="main-aside" style="margin-bottom:16px;">
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">Top Growth Zones</div><div class="card-sub">Ranked by GVS score</div></div>
+            <button class="btn btn-sm" onclick="showView('hotspots', null)">See all →</button>
+          </div>
+          <div id="overview-zones"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Selected Zone Detail</div></div>
+          <div id="overview-detail">
+            <div style="color:var(--text3);font-size:12px;padding:20px 0;text-align:center;">Click a zone to inspect</div>
+          </div>
+        </div>
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header"><div class="card-title">GVS Distribution</div><div class="card-sub">All zones by score bracket</div></div>
+          <div class="chart-wrap" style="height:220px;"><canvas id="gvs-dist-chart" role="img" aria-label="Bar chart of GVS score distribution across all zones"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Source Intelligence Breakdown</div><div class="card-sub">Weight by data category</div></div>
+          <div class="chart-wrap" style="height:220px;"><canvas id="source-pie-chart" role="img" aria-label="Donut chart showing data source contribution to GVS score"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== HOTSPOTS ===== -->
+    <div class="view" id="view-hotspots">
+      <div class="page-header">
+        <div><div class="page-title">Hotspot Zones</div><div class="page-sub">All micro-markets ranked by Growth Velocity Score</div></div>
+        <div class="page-actions">
+          <button class="btn btn-sm" onclick="sortZones('gvs')">Sort: GVS ↓</button>
+          <button class="btn btn-sm" onclick="sortZones('price')">Sort: Price</button>
+          <button class="btn btn-sm" onclick="sortZones('yield')">Sort: Yield</button>
+        </div>
+      </div>
+      <div class="main-aside">
+        <div class="card" style="padding:0;">
+          <div class="card-header" style="padding:16px 20px 0;">
+            <div class="card-title">All Zones</div>
+            <input type="search" placeholder="Search zone…" id="zone-search" oninput="filterZoneSearch()" style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:5px 10px;font-size:12px;color:var(--text);outline:none;width:140px;" />
+          </div>
+          <div class="scroll-area" style="padding:0 8px 12px;" id="hotspot-list"></div>
+        </div>
+        <div class="card" id="hotspot-detail">
+          <div style="color:var(--text3);font-size:12px;padding:20px 0;text-align:center;">Select a zone from the list</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== HEATMAP ===== -->
+    <div class="view" id="view-heatmap">
+      <div class="page-header">
+        <div><div class="page-title">Growth Heatmap</div><div class="page-sub">Micro-market velocity grid — hover for details</div></div>
+      </div>
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header">
+          <div class="card-title">Micro-market Grid</div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+            <span class="legend-item"><span class="legend-dot" style="background:#2d4a3e;border:1px solid #00e5a0;"></span><span>Low &lt;4</span></span>
+            <span class="legend-item"><span class="legend-dot" style="background:#4a3a10;border:1px solid #f5a623;"></span><span>Med 4–7</span></span>
+            <span class="legend-item"><span class="legend-dot" style="background:#5a2020;border:1px solid #ff5e5e;"></span><span>High 7–9</span></span>
+            <span class="legend-item"><span class="legend-dot" style="background:#8a1010;border:1px solid #ff2020;"></span><span>Critical &gt;9</span></span>
+          </div>
+        </div>
+        <div class="heat-grid" id="heat-grid-main"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Zone Comparison — Radar</div></div>
+        <div class="chart-wrap" style="height:280px;"><canvas id="radar-chart" role="img" aria-label="Radar chart comparing top 3 zones across all GVS factors"></canvas></div>
+      </div>
+    </div>
+
+    <!-- ===== MAP ===== -->
+    <div class="view" id="view-map">
+      <div class="page-header">
+        <div><div class="page-title">Geospatial Map</div><div class="page-sub">Interactive zone overlay — click markers for detail</div></div>
+      </div>
+      <div class="card" style="margin-bottom:16px;padding:12px;">
+        <div id="leaflet-map"></div>
+      </div>
+      <div class="three-col">
+        <div class="card" style="padding:14px;">
+          <div class="card-title" style="margin-bottom:8px;">Map legend</div>
+          <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--text3);">
+            <div style="display:flex;align-items:center;gap:8px;"><div style="width:12px;height:12px;border-radius:50%;background:var(--critical);"></div>Critical (GVS &gt; 8.5)</div>
+            <div style="display:flex;align-items:center;gap:8px;"><div style="width:12px;height:12px;border-radius:50%;background:var(--high);"></div>High (GVS 7–8.5)</div>
+            <div style="display:flex;align-items:center;gap:8px;"><div style="width:12px;height:12px;border-radius:50%;background:var(--medium);"></div>Medium (GVS 5–7)</div>
+            <div style="display:flex;align-items:center;gap:8px;"><div style="width:12px;height:12px;border-radius:50%;background:var(--watch);"></div>Watch (GVS &lt; 5)</div>
+          </div>
+        </div>
+        <div class="card" style="padding:14px;">
+          <div class="card-title" style="margin-bottom:8px;">Active markers</div>
+          <div style="font-family:var(--font2);font-size:28px;font-weight:700;color:var(--text)" id="map-marker-count">10</div>
+          <div style="font-size:11px;color:var(--text3);margin-top:4px;">zones plotted</div>
+        </div>
+        <div class="card" style="padding:14px;">
+          <div class="card-title" style="margin-bottom:8px;">Click a pin</div>
+          <div style="font-size:12px;color:var(--text3);">Select any map marker to view zone GVS, price, and infrastructure signals</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TRENDS ===== -->
+    <div class="view" id="view-trends">
+      <div class="page-header">
+        <div><div class="page-title">Price Trends</div><div class="page-sub">Appreciation velocity & rental yield analysis</div></div>
+      </div>
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header">
+          <div><div class="card-title">Price Appreciation — Top 5 Zones</div><div class="card-sub">₹/sqft over 6 quarters</div></div>
+          <div class="chart-legend" id="trend-legend"></div>
+        </div>
+        <div class="chart-wrap" style="height:280px;"><canvas id="trend-chart" role="img" aria-label="Line chart showing price appreciation across top 5 zones over 6 quarters"></canvas></div>
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Rental Yield Gap</div><div class="card-sub">Undervaluation detector (vs 3.5% baseline)</div></div>
+          <div class="chart-wrap" style="height:240px;"><canvas id="yield-chart" role="img" aria-label="Bar chart showing rental yield gap by zone identifying undervalued markets"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Delta: Sell vs Rent</div><div class="card-sub">Price velocity vs absorption rate</div></div>
+          <div class="chart-wrap" style="height:240px;"><canvas id="delta-chart" role="img" aria-label="Scatter chart showing delta between selling price velocity and rental absorption"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== INFRA ===== -->
+    <div class="view" id="view-infra">
+      <div class="page-header">
+        <div><div class="page-title">Infrastructure Pipeline</div><div class="page-sub">Live municipal declarations & tender intelligence</div></div>
+        <div class="page-actions">
+          <select class="pill-select" id="infra-type" onchange="renderInfra()">
+            <option value="all">All types</option>
+            <option value="Metro">Metro</option>
+            <option value="Road">Road</option>
+            <option value="SEZ">SEZ</option>
+            <option value="Utility">Utility</option>
+          </select>
+        </div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card amber"><div class="kpi-label">Active tenders</div><div class="kpi-val">7</div><div class="kpi-sub kpi-trend warn">↑ 2 new this week</div></div>
+        <div class="kpi-card blue"><div class="kpi-label">Total budget</div><div class="kpi-val">₹45K Cr</div><div class="kpi-sub" style="color:var(--text3);">committed across 7 projects</div></div>
+        <div class="kpi-card red"><div class="kpi-label">Critical zone impact</div><div class="kpi-val">3</div><div class="kpi-sub" style="color:var(--text3);">zones with high-impact infra</div></div>
+        <div class="kpi-card green"><div class="kpi-label">Avg lead time</div><div class="kpi-val">14 mo</div><div class="kpi-sub" style="color:var(--text3);">declaration to price spike</div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">All Infrastructure Events</div></div>
+        <div class="scroll-area" style="max-height:420px;" id="infra-list-full"></div>
+      </div>
+      <div class="card" style="margin-top:16px;">
+        <div class="card-header"><div class="card-title">Budget allocation by type</div></div>
+        <div class="chart-wrap" style="height:220px;"><canvas id="infra-chart" role="img" aria-label="Bar chart showing infrastructure budget allocation by type"></canvas></div>
+      </div>
+    </div>
+
+    <!-- ===== COMPARE ===== -->
+    <div class="view" id="view-compare">
+      <div class="page-header">
+        <div><div class="page-title">Zone Comparison</div><div class="page-sub">Side-by-side multi-factor analysis</div></div>
+      </div>
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header"><div class="card-title">Select zones to compare</div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;" id="compare-selector"></div>
+      </div>
+      <div id="compare-table-wrap" class="card">
+        <div class="card-header"><div class="card-title">Comparison Matrix</div></div>
+        <div style="overflow-x:auto;"><table class="data-table" id="compare-table"></table></div>
+      </div>
+      <div class="card" style="margin-top:16px;">
+        <div class="card-header"><div class="card-title">Multi-zone GVS Radar</div></div>
+        <div class="chart-wrap" style="height:300px;"><canvas id="compare-radar" role="img" aria-label="Radar chart comparing selected zones across GVS factors"></canvas></div>
+      </div>
+    </div>
+
+    <!-- ===== WEIGHTS ===== -->
+    <div class="view" id="view-weights">
+      <div class="page-header">
+        <div><div class="page-title">GVS Calibration</div><div class="page-sub">Adjust Growth Velocity Score weights — changes propagate live</div></div>
+        <div class="page-actions">
+          <button class="btn" onclick="resetWeights()">Reset defaults</button>
+          <button class="btn btn-accent" onclick="applyWeights()">Apply & Recalculate</button>
+        </div>
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Factor weights</div><div class="card-sub">Total must equal 100%</div></div>
+          <div id="weight-sliders"></div>
+          <div style="margin-top:12px;padding:10px 14px;background:var(--bg3);border-radius:var(--radius);display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:12px;color:var(--text3);">Total weight</span>
+            <span style="font-family:var(--font2);font-size:16px;font-weight:700;" id="weight-total">100%</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Recalculated top zones</div></div>
+          <div id="weight-preview"></div>
+          <div class="ai-panel">
+            <div class="ai-panel-title">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1zm0 3a1 1 0 0 0-1 1v3a1 1 0 0 0 2 0V5a1 1 0 0 0-1-1zm0 7a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/></svg>
+              Suggested calibrations
+            </div>
+            <div class="ai-suggestion" onclick="setWeights(40,25,20,15);showNotif('Applied: Infrastructure-heavy model')">Infrastructure-heavy model (40/25/20/15) →</div>
+            <div class="ai-suggestion" onclick="setWeights(20,40,25,15);showNotif('Applied: Market-sentiment model')">Market sentiment model (20/40/25/15) →</div>
+            <div class="ai-suggestion" onclick="setWeights(30,30,20,20);showNotif('Applied: Balanced model')">Balanced four-factor model (30/30/20/20) →</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ============================
+// DATA
+// ============================
+const CITIES = {
+  bengaluru: {
+    name: "Bengaluru Metro", lat: 12.9716, lng: 77.5946,
+    zones: [
+      { name:"Sarjapur Road", area:"SE Bengaluru", gvs:9.1, infra:9.2, market:8.8, rental:7.8, listing:8.5, price:8900, yld:4.1, appreciation:{24:16,36:24,60:34}, status:"critical", lat:12.9010, lng:77.7040, tags:["Metro Ph3","Tech Corridor","SEZ"], muni:"CLU zoning expanded 2024", prices:[7200,7600,7900,8300,8700,8900] },
+      { name:"Whitefield East", area:"E Bengaluru", gvs:8.6, infra:8.1, market:9.0, rental:8.2, listing:8.0, price:9800, yld:3.8, appreciation:{24:13,36:21,60:29}, status:"critical", lat:12.9698, lng:77.7499, tags:["IT Extension","ORR Upgrade"], muni:"Flyover tendered ₹890Cr", prices:[8100,8500,8900,9200,9500,9800] },
+      { name:"Devanahalli", area:"N Bengaluru", gvs:8.2, infra:9.8, market:6.2, rental:5.8, listing:7.1, price:5200, yld:5.2, appreciation:{24:18,36:30,60:42}, status:"critical", lat:13.2466, lng:77.7132, tags:["Airport Expansion","Aerospace SEZ"], muni:"Aerospace park declared ₹18500Cr", prices:[3900,4100,4400,4700,5000,5200] },
+      { name:"Hosur Road Extn", area:"S Bengaluru", gvs:7.9, infra:7.4, market:8.1, rental:7.0, listing:7.8, price:7400, yld:4.6, appreciation:{24:11,36:18,60:26}, status:"high", lat:12.8456, lng:77.6644, tags:["EV Cluster","BMRDA"], muni:"Sewage infra upgraded", prices:[6200,6500,6800,7000,7200,7400] },
+      { name:"Tumkur Road", area:"NW Bengaluru", gvs:7.4, infra:8.3, market:6.0, rental:5.4, listing:7.0, price:5800, yld:5.8, appreciation:{24:14,36:22,60:31}, status:"high", lat:13.0500, lng:77.5500, tags:["NIMZ Zone","Industrial"], muni:"Industrial park notified", prices:[4600,4800,5100,5300,5600,5800] },
+      { name:"Electronic City Ph3", area:"S Bengaluru", gvs:6.8, infra:6.2, market:7.1, rental:7.3, listing:6.6, price:6600, yld:4.3, appreciation:{24:8,36:13,60:19}, status:"medium", lat:12.8394, lng:77.6768, tags:["IT/ITeS","Metro Access"], muni:"Road widening approved", prices:[5800,6000,6100,6300,6500,6600] },
+      { name:"Magadi Road", area:"W Bengaluru", gvs:6.1, infra:7.0, market:5.2, rental:5.0, listing:6.5, price:4900, yld:5.9, appreciation:{24:9,36:15,60:22}, status:"medium", lat:12.9670, lng:77.5050, tags:["Peripheral Ring Road"], muni:"PRR land acquisition begun", prices:[4200,4300,4500,4700,4800,4900] },
+      { name:"Anekal Township", area:"SE Bengaluru", gvs:5.7, infra:5.4, market:6.0, rental:4.6, listing:6.1, price:4100, yld:6.1, appreciation:{24:7,36:11,60:17}, status:"medium", lat:12.7100, lng:77.6960, tags:["Emerging Suburb"], muni:"Water supply tender issued", prices:[3600,3700,3800,3900,4000,4100] },
+      { name:"Bidadi", area:"SW Bengaluru", gvs:5.2, infra:6.0, market:4.1, rental:3.9, listing:5.8, price:3600, yld:6.4, appreciation:{24:6,36:10,60:15}, status:"watch", lat:12.7989, lng:77.3964, tags:["Satellite Town"], muni:"BBMP limits extended", prices:[3200,3300,3400,3500,3500,3600] },
+      { name:"Doddaballapur", area:"N Bengaluru", gvs:4.6, infra:5.1, market:3.9, rental:3.3, listing:5.0, price:3100, yld:6.8, appreciation:{24:5,36:8,60:12}, status:"watch", lat:13.2926, lng:77.5343, tags:["KIADB Apparel"], muni:"Industrial allocation approved", prices:[2800,2900,3000,3000,3100,3100] },
+    ]
+  },
+  pune: {
+    name:"Pune MMR", lat:18.5204, lng:73.8567,
+    zones:[
+      {name:"Hinjewadi Ph4",area:"W Pune",gvs:8.8,infra:8.9,market:9.1,rental:8.4,listing:8.2,price:9200,yld:4.2,appreciation:{24:15,36:23,60:32},status:"critical",lat:18.5940,lng:73.7363,tags:["IT Park","Metro"],muni:"Metro Ph2 approved",prices:[7400,7800,8100,8500,8800,9200]},
+      {name:"Wakad",area:"W Pune",gvs:7.9,infra:7.5,market:8.3,rental:7.8,listing:7.6,price:8800,yld:4.0,appreciation:{24:11,36:18,60:26},status:"high",lat:18.6002,lng:73.7602,tags:["Residential Hub","IT adjacent"],muni:"Road widening sanctioned",prices:[7200,7500,7800,8100,8500,8800]},
+      {name:"Chakan MIDC",area:"N Pune",gvs:7.5,infra:8.6,market:6.4,rental:5.6,listing:7.2,price:5600,yld:5.5,appreciation:{24:13,36:21,60:30},status:"high",lat:18.7600,lng:73.8648,tags:["Auto Hub","EV OEMs"],muni:"MIDC expansion notified",prices:[4200,4500,4800,5100,5400,5600]},
+      {name:"Dhanori",area:"NE Pune",gvs:6.6,infra:6.1,market:7.0,rental:6.8,listing:6.4,price:7200,yld:4.5,appreciation:{24:8,36:13,60:19},status:"medium",lat:18.5917,lng:73.9019,tags:["Airport Proximity"],muni:"Water pipeline approved",prices:[6100,6300,6600,6800,7000,7200]},
+      {name:"Talegaon",area:"W Pune",gvs:5.9,infra:6.8,market:4.8,rental:4.2,listing:6.0,price:4200,yld:6.2,appreciation:{24:9,36:14,60:21},status:"medium",lat:18.7300,lng:73.6700,tags:["Industrial","Satellite Town"],muni:"Expressway access improved",prices:[3500,3700,3900,4000,4100,4200]},
+      {name:"Uruli Kanchan",area:"E Pune",gvs:4.9,infra:5.5,market:3.8,rental:3.5,listing:5.2,price:3400,yld:6.6,appreciation:{24:6,36:10,60:14},status:"watch",lat:18.4400,lng:74.0600,tags:["Emerging"],muni:"PMRDA township plan",prices:[3000,3100,3200,3300,3400,3400]},
+    ]
+  },
+  hyderabad: {
+    name:"Hyderabad HMDA", lat:17.3850, lng:78.4867,
+    zones:[
+      {name:"Kokapet",area:"W Hyderabad",gvs:9.3,infra:9.5,market:9.2,rental:8.8,listing:8.9,price:11200,yld:3.9,appreciation:{24:18,36:28,60:40},status:"critical",lat:17.3600,lng:78.3200,tags:["HICC","Financial District"],muni:"HMDA Special Zone",prices:[8400,9000,9600,10200,10800,11200]},
+      {name:"Shamshabad",area:"S Hyderabad",gvs:8.4,infra:9.1,market:7.2,rental:6.8,listing:7.8,price:6800,yld:5.1,appreciation:{24:16,36:26,60:38},status:"critical",lat:17.2543,lng:78.4232,tags:["Airport Zone","Logistics SEZ"],muni:"Aerospace corridor declared",prices:[4800,5200,5600,6000,6400,6800]},
+      {name:"Adibatla",area:"SE Hyderabad",gvs:7.8,infra:8.8,market:6.8,rental:6.2,listing:7.5,price:6200,yld:5.4,appreciation:{24:14,36:22,60:32},status:"high",lat:17.3100,lng:78.6100,tags:["Defence","Aerospace"],muni:"IT SEZ expansion sanctioned",prices:[4500,4800,5100,5500,5800,6200]},
+      {name:"Patancheru",area:"W Hyderabad",gvs:6.9,infra:7.6,market:6.2,rental:5.8,listing:6.8,price:5800,yld:5.0,appreciation:{24:10,36:16,60:23},status:"medium",lat:17.5300,lng:78.2600,tags:["Pharma Hub","JNPC"],muni:"HMDA layout approved",prices:[4900,5100,5300,5500,5700,5800]},
+      {name:"Bibinagar",area:"E Hyderabad",gvs:5.5,infra:6.2,market:4.8,rental:4.1,listing:5.8,price:3900,yld:6.3,appreciation:{24:8,36:13,60:18},status:"medium",lat:17.4700,lng:78.8100,tags:["AIIMS Impact","NH65"],muni:"AIIMS hospital proximity",prices:[3200,3400,3600,3700,3800,3900]},
+      {name:"Shadnagar",area:"SW Hyderabad",gvs:5.0,infra:5.8,market:4.0,rental:3.6,listing:5.2,price:3400,yld:6.7,appreciation:{24:6,36:10,60:15},status:"watch",lat:17.0600,lng:78.2000,tags:["KIPP Zone","Emerging"],muni:"Industrial allocation",prices:[2900,3000,3100,3200,3300,3400]},
+    ]
+  },
+  delhi: {
+    name:"Delhi NCR", lat:28.6139, lng:77.2090,
+    zones:[
+      {name:"Dwarka Expressway",area:"Gurugram",gvs:8.7,infra:8.8,market:8.9,rental:8.2,listing:8.5,price:12800,yld:3.6,appreciation:{24:14,36:22,60:30},status:"critical",lat:28.5982,lng:77.0316,tags:["Metro","SPR"],muni:"Metro Phase 4 complete",prices:[10200,10800,11400,12000,12400,12800]},
+      {name:"Noida Sector 150",area:"Noida",gvs:8.2,infra:8.4,market:8.0,rental:7.6,listing:7.9,price:9800,yld:4.0,appreciation:{24:12,36:19,60:28},status:"critical",lat:28.4744,lng:77.5040,tags:["Green Zone","Aquacity"],muni:"Jewar airport connectivity",prices:[7800,8200,8600,9000,9400,9800]},
+      {name:"Greater Noida West",area:"Greater Noida",gvs:7.5,infra:7.8,market:7.2,rental:7.0,listing:7.3,price:7200,yld:4.8,appreciation:{24:10,36:16,60:23},status:"high",lat:28.5850,lng:77.4500,tags:["Metro Proposed","IT Park"],muni:"Metro extension DPR submitted",prices:[5900,6200,6500,6700,7000,7200]},
+      {name:"Sohna Road",area:"Gurugram",gvs:6.8,infra:6.5,market:7.0,rental:6.8,listing:6.4,price:8400,yld:4.2,appreciation:{24:8,36:13,60:19},status:"medium",lat:28.3936,lng:77.0400,tags:["SPR","Golf Course"],muni:"Road widening completed",prices:[7200,7400,7700,8000,8200,8400]},
+      {name:"Faridabad Sector 89",area:"Faridabad",gvs:5.8,infra:6.4,market:5.0,rental:4.6,listing:5.9,price:5600,yld:5.6,appreciation:{24:7,36:11,60:16},status:"medium",lat:28.3500,lng:77.2900,tags:["KMP Expressway"],muni:"Industrial corridor notified",prices:[4800,5000,5100,5300,5400,5600]},
+      {name:"Kundli",area:"Haryana",gvs:4.8,infra:5.5,market:3.9,rental:3.4,listing:4.8,price:3800,yld:6.5,appreciation:{24:5,36:8,60:12},status:"watch",lat:28.9900,lng:77.0400,tags:["Industrial","DMIC"],muni:"DMIC phase 2 planning",prices:[3300,3400,3500,3600,3700,3800]},
+    ]
+  },
+  mumbai: {
+    name:"Mumbai MMR", lat:19.0760, lng:72.8777,
+    zones:[
+      {name:"Navi Mumbai Airport Zone",area:"Navi Mumbai",gvs:9.4,infra:9.8,market:9.0,rental:8.6,listing:9.1,price:18500,yld:3.2,appreciation:{24:22,36:34,60:48},status:"critical",lat:19.0990,lng:73.0680,tags:["NMIA","Metro Connectivity"],muni:"New airport operations 2025",prices:[12000,13500,14800,16000,17200,18500]},
+      {name:"Thane Ghodbunder",area:"Thane",gvs:8.5,infra:8.3,market:8.8,rental:8.0,listing:8.1,price:14200,yld:3.8,appreciation:{24:14,36:22,60:31},status:"critical",lat:19.2183,lng:72.9781,tags:["Metro 4","IT Corridor"],muni:"Metro 4A extension approved",prices:[11200,11800,12400,13000,13600,14200]},
+      {name:"Kalyan-Dombivli",area:"KDMC",gvs:7.6,infra:7.9,market:7.4,rental:7.2,listing:7.0,price:8200,yld:4.9,appreciation:{24:11,36:17,60:25},status:"high",lat:19.2350,lng:73.1290,tags:["Metro 5","Smart City"],muni:"KDMC smart city funds",prices:[6600,7000,7300,7600,7900,8200]},
+      {name:"Taloja",area:"Navi Mumbai",gvs:7.1,infra:8.0,market:6.2,rental:5.8,listing:6.8,price:6800,yld:5.3,appreciation:{24:10,36:16,60:23},status:"high",lat:19.0300,lng:73.1300,tags:["CIDCO","Pharma"],muni:"MIDC expansion Phase 2",prices:[5500,5700,6000,6300,6600,6800]},
+      {name:"Vasai-Virar",area:"Palghar",gvs:6.4,infra:6.8,market:6.0,rental:5.6,listing:6.2,price:7100,yld:4.7,appreciation:{24:8,36:13,60:18},status:"medium",lat:19.4208,lng:72.8333,tags:["Virar-Alibag Corridor"],muni:"6-lane corridor planning",prices:[6000,6200,6400,6600,6800,7100]},
+      {name:"Karjat",area:"Raigad",gvs:5.1,infra:5.8,market:4.2,rental:3.8,listing:5.3,price:4200,yld:6.0,appreciation:{24:6,36:10,60:15},status:"watch",lat:18.9100,lng:73.3200,tags:["Tourism","2nd Home"],muni:"Expressway integration",prices:[3600,3700,3800,3900,4000,4200]},
+    ]
+  }
+};
+
+const INFRA_DATA = [
+  {zone:"Sarjapur Road",city:"bengaluru",type:"Metro",icon:"🚇",desc:"Metro Phase 3 extension — 14 new stations connecting ORR to Sarjapur",impact:"Critical",date:"Q3 2026",budget:"₹4,200 Cr",leadTime:"8 months"},
+  {zone:"Devanahalli",city:"bengaluru",type:"SEZ",icon:"✈️",desc:"Aerospace & Defence Manufacturing SEZ — KIADB notified 2,000 acres",impact:"Critical",date:"Q1 2026",budget:"₹18,500 Cr",leadTime:"12 months"},
+  {zone:"Whitefield East",city:"bengaluru",type:"Road",icon:"🛣️",desc:"Outer Ring Road 6-lane widening with grade separators at 4 junctions",impact:"High",date:"Q4 2025",budget:"₹890 Cr",leadTime:"6 months"},
+  {zone:"Tumkur Road",city:"bengaluru",type:"SEZ",icon:"🏭",desc:"National Investment Manufacturing Zone — Phase 1 industrial plots",impact:"High",date:"Q2 2026",budget:"₹12,000 Cr",leadTime:"10 months"},
+  {zone:"Hosur Road Extn",city:"bengaluru",type:"SEZ",icon:"⚡",desc:"EV Manufacturing Cluster Phase 1 — 3 anchor OEM investments confirmed",impact:"High",date:"Q1 2027",budget:"₹3,400 Cr",leadTime:"14 months"},
+  {zone:"Magadi Road",city:"bengaluru",type:"Road",icon:"🛣️",desc:"Peripheral Ring Road land acquisition Stage 2 — 8 km segment",impact:"Medium",date:"Q3 2027",budget:"₹6,200 Cr",leadTime:"18 months"},
+  {zone:"Anekal Township",city:"bengaluru",type:"Utility",icon:"🔌",desc:"220 KV substation + Cauvery water supply extension Phase 4",impact:"Medium",date:"Q2 2026",budget:"₹420 Cr",leadTime:"9 months"},
+  {zone:"Hinjewadi Ph4",city:"pune",type:"Metro",icon:"🚇",desc:"Metro Phase 2 — Hinjewadi to Shivajinagar alignment finalised",impact:"Critical",date:"Q2 2026",budget:"₹8,313 Cr",leadTime:"10 months"},
+  {zone:"Chakan MIDC",city:"pune",type:"SEZ",icon:"🏭",desc:"MIDC Expansion Zone C — EV & auto component manufacturing",impact:"High",date:"Q1 2026",budget:"₹5,600 Cr",leadTime:"8 months"},
+  {zone:"Kokapet",city:"hyderabad",type:"SEZ",icon:"🏢",desc:"HMDA Special Economic Zone — IT + BFSI twin towers",impact:"Critical",date:"Q4 2025",budget:"₹22,000 Cr",leadTime:"6 months"},
+  {zone:"Shamshabad",city:"hyderabad",type:"SEZ",icon:"✈️",desc:"RGIA Aerospace Corridor — defence MRO + cargo logistics hub",impact:"Critical",date:"Q3 2026",budget:"₹14,000 Cr",leadTime:"12 months"},
+  {zone:"Dwarka Expressway",city:"delhi",type:"Metro",icon:"🚇",desc:"Delhi Metro Phase 4 corridor — operational with 5 new stations",impact:"Critical",date:"Completed",budget:"₹6,230 Cr",leadTime:"0 months"},
+  {zone:"Noida Sector 150",city:"delhi",type:"Road",icon:"🛣️",desc:"Jewar Airport connectivity — 6-lane elevated approach road",impact:"High",date:"Q2 2026",budget:"₹3,800 Cr",leadTime:"9 months"},
+  {zone:"Navi Mumbai Airport Zone",city:"mumbai",type:"SEZ",icon:"✈️",desc:"NMIA terminal operations commence — 1 crore pax/year capacity",impact:"Critical",date:"Q1 2026",budget:"₹16,000 Cr",leadTime:"3 months"},
+  {zone:"Thane Ghodbunder",city:"mumbai",type:"Metro",icon:"🚇",desc:"Metro 4A extension approved — 20 km elevated corridor",impact:"Critical",date:"Q4 2026",budget:"₹12,600 Cr",leadTime:"11 months"},
+];
+
+let weights = { infra: 35, market: 30, rental: 20, listing: 15 };
+let currentCity = 'bengaluru';
+let selectedZones = [];
+let sortKey = 'gvs';
+let trendChartInst, yieldChartInst, deltaChartInst, gvsDistChartInst, sourcePieChartInst, radarChartInst, infraChartInst, compareRadarInst;
+let leafletMap, leafletMarkers = [];
+
+function getCity() { return CITIES[currentCity]; }
+function getZones() { return getCity().zones; }
+function calcGVS(z) {
+  const raw = (z.infra * weights.infra + z.market * weights.market + z.rental * weights.rental + z.listing * weights.listing) / 100;
+  return Math.min(10, Math.max(0, raw));
+}
+function getStatus(gvs) {
+  if (gvs >= 8.5) return 'critical';
+  if (gvs >= 7) return 'high';
+  if (gvs >= 5) return 'medium';
+  return 'watch';
+}
+function statusColor(s) { return { critical: '#ff5e5e', high: '#f5a623', medium: '#00e5a0', watch: '#6c8fff' }[s] || '#888'; }
+function badgeClass(s) { return 'badge badge-' + s; }
+function getHorizon() { return parseInt(document.getElementById('horizon-sel').value) || 60; }
+
+// ============================
+// VIEWS
+// ============================
+function showView(name, el) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelector('#view-' + name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if (el) el.classList.add('active');
+  if (name === 'map') setTimeout(initMap, 100);
+  if (name === 'trends') setTimeout(renderTrends, 100);
+  if (name === 'infra') { renderInfra(); setTimeout(renderInfraChart, 100); }
+  if (name === 'heatmap') { renderHeatmap(); setTimeout(renderRadar, 100); }
+  if (name === 'compare') { renderCompareSelector(); setTimeout(renderCompareRadar, 100); }
+}
+
+// ============================
+// KPI
+// ============================
+function renderKPIs() {
+  const zones = getZones();
+  const h = getHorizon();
+  const critical = zones.filter(z => z.status === 'critical' || z.status === 'high').length;
+  const avgGVS = (zones.reduce((a,z) => a + calcGVS(z), 0) / zones.length).toFixed(1);
+  const undervalued = zones.filter(z => z.yld > 5.5).length;
+  const maxAppr = Math.max(...zones.map(z => z.appreciation[h] || 0));
+  document.getElementById('kpi-grid').innerHTML = `
+    <div class="kpi-card green"><div class="kpi-label">Active hotspots</div><div class="kpi-val">${critical}</div><div class="kpi-sub kpi-trend up">↑ Growth momentum</div></div>
+    <div class="kpi-card amber"><div class="kpi-label">Avg GVS score</div><div class="kpi-val">${avgGVS}</div><div class="kpi-sub" style="color:var(--text3)">out of 10.0</div></div>
+    <div class="kpi-card blue"><div class="kpi-label">Undervalued zones</div><div class="kpi-val">${undervalued}</div><div class="kpi-sub" style="color:var(--text3)">rental yield &gt;5.5%</div></div>
+    <div class="kpi-card red"><div class="kpi-label">Max appreciation</div><div class="kpi-val">${maxAppr}%</div><div class="kpi-sub" style="color:var(--text3)">${h}-month horizon</div></div>
+    <div class="kpi-card green"><div class="kpi-label">Infra pipeline</div><div class="kpi-val">${INFRA_DATA.filter(i=>i.city===currentCity).length}</div><div class="kpi-sub kpi-trend up">↑ active tenders</div></div>
+  `;
+}
+
+// ============================
+// OVERVIEW ZONES
+// ============================
+function renderOverviewZones() {
+  const zones = [...getZones()].sort((a,b) => calcGVS(b) - calcGVS(a)).slice(0, 6);
+  document.getElementById('overview-zones').innerHTML = zones.map((z,i) => {
+    const gvs = calcGVS(z);
+    const s = getStatus(gvs);
+    return `<div class="zone-row" onclick="showOverviewDetail(${getZones().indexOf(z)})">
+      <div class="zone-rank">${i+1}</div>
+      <div style="flex:1;min-width:0;">
+        <div class="zone-name">${z.name}</div>
+        <div class="zone-loc">${z.area}</div>
+      </div>
+      <div class="zone-bar-wrap"><div class="zone-bar" style="width:${gvs*10}%;background:${statusColor(s)}"></div></div>
+      <div class="zone-score" style="color:${statusColor(s)}">${gvs.toFixed(1)}</div>
+    </div>`;
+  }).join('');
+}
+
+function showOverviewDetail(i) {
+  const z = getZones()[i];
+  const gvs = calcGVS(z);
+  const s = getStatus(gvs);
+  const h = getHorizon();
+  document.getElementById('overview-detail').innerHTML = `
+    <div class="zone-detail-header">
+      <div class="zone-detail-name">${z.name}</div>
+      <div style="margin-top:5px;"><span class="${badgeClass(s)}">${s.toUpperCase()}</span></div>
+    </div>
+    <div class="zone-stat-grid">
+      <div class="zone-stat"><div class="zone-stat-label">GVS Score</div><div class="zone-stat-val" style="color:${statusColor(s)}">${gvs.toFixed(1)}</div></div>
+      <div class="zone-stat"><div class="zone-stat-label">₹/sqft</div><div class="zone-stat-val">₹${z.price.toLocaleString()}</div></div>
+      <div class="zone-stat"><div class="zone-stat-label">Rental Yield</div><div class="zone-stat-val">${z.yld}%</div></div>
+      <div class="zone-stat"><div class="zone-stat-label">${h}M Appreciation</div><div class="zone-stat-val" style="color:var(--green)">+${z.appreciation[h] || '—'}%</div></div>
+    </div>
+    <div style="margin-bottom:8px;"><div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px;">Lead indicators</div>
+    <div>${z.tags.map(t => `<span class="chip">${t}</span>`).join('')}</div></div>
+    <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px;">Municipal signal</div>
+    <div style="font-size:12px;color:var(--text2);">${z.muni}</div>
+  `;
+}
+
+// ============================
+// HOTSPOT LIST
+// ============================
+function renderHotspotList(filter = '') {
+  let zones = [...getZones()].sort((a,b) => {
+    if (sortKey === 'gvs') return calcGVS(b) - calcGVS(a);
+    if (sortKey === 'price') return b.price - a.price;
+    if (sortKey === 'yield') return b.yld - a.yld;
+    return 0;
+  });
+  const statusF = document.getElementById('status-filter')?.value || 'all';
+  if (statusF !== 'all') zones = zones.filter(z => getStatus(calcGVS(z)) === statusF);
+  if (filter) zones = zones.filter(z => z.name.toLowerCase().includes(filter.toLowerCase()) || z.area.toLowerCase().includes(filter.toLowerCase()));
+
+  document.getElementById('hotspot-list').innerHTML = zones.map((z, i) => {
+    const gvs = calcGVS(z);
+    const s = getStatus(gvs);
+    return `<div class="zone-row" style="padding:10px 8px;" onclick="showHotspotDetail('${z.name}')">
+      <div class="zone-rank">${i+1}</div>
+      <div style="flex:1;min-width:0;">
+        <div class="zone-name">${z.name}</div>
+        <div class="zone-loc">${z.area} · ₹${z.price.toLocaleString()}/sqft</div>
+      </div>
+      <div><span class="${badgeClass(s)}">${gvs.toFixed(1)}</span></div>
+    </div>`;
+  }).join('') || '<div style="padding:20px;color:var(--text3);font-size:12px;text-align:center;">No zones match filter</div>';
+}
+
+function showHotspotDetail(name) {
+  const z = getZones().find(z => z.name === name);
+  if (!z) return;
+  const gvs = calcGVS(z);
+  const s = getStatus(gvs);
+  const h = getHorizon();
+  document.getElementById('hotspot-detail').innerHTML = `
+    <div class="card-header"><div class="card-title">${z.name}</div><span class="${badgeClass(s)}">${s.toUpperCase()}</span></div>
+    <div class="zone-stat-grid">
+      <div class="zone-stat"><div class="zone-stat-label">GVS</div><div class="zone-stat-val" style="color:${statusColor(s)}">${gvs.toFixed(1)}/10</div></div>
+      <div class="zone-stat"><div class="zone-stat-label">Price ₹/sqft</div><div class="zone-stat-val">₹${z.price.toLocaleString()}</div></div>
+      <div class="zone-stat"><div class="zone-stat-label">Rental yield</div><div class="zone-stat-val">${z.yld}%</div></div>
+      <div class="zone-stat"><div class="zone-stat-label">${h}M Appreciation</div><div class="zone-stat-val" style="color:var(--green)">+${z.appreciation[h]||'—'}%</div></div>
+    </div>
+    <div style="margin:12px 0;">
+      <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;">GVS Factor breakdown</div>
+      ${['infra','market','rental','listing'].map(k => {
+        const labels = {infra:'Municipal Infra',market:'Market Sentiment',rental:'Rental Absorption',listing:'Listing Density'};
+        return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+          <div style="width:90px;font-size:11px;color:var(--text3);">${labels[k]}</div>
+          <div style="flex:1;height:5px;background:var(--bg4);border-radius:99px;overflow:hidden;"><div style="height:100%;width:${z[k]*10}%;background:${statusColor(s)};border-radius:99px;"></div></div>
+          <div style="font-size:11px;font-weight:500;color:var(--text);min-width:24px;text-align:right;">${z[k].toFixed(1)}</div>
+        </div>`;
+      }).join('')}
+    </div>
+    <div style="margin-bottom:10px;">
+      <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px;">Tags</div>
+      <div>${z.tags.map(t=>`<span class="chip">${t}</span>`).join('')}</div>
+    </div>
+    <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px;">Municipal signal</div>
+    <div style="font-size:12px;color:var(--text2);padding:8px 10px;background:var(--bg3);border-radius:var(--radius);">${z.muni}</div>
+  `;
+}
+
+function sortZones(key) { sortKey = key; renderHotspotList(); showNotif(`Sorted by: ${key}`); }
+function filterZones() { renderHotspotList(); renderOverviewZones(); }
+function filterZoneSearch() { renderHotspotList(document.getElementById('zone-search').value); }
+
+// ============================
+// HEATMAP
+// ============================
+function renderHeatmap() {
+  const zones = getZones();
+  document.getElementById('heat-grid-main').innerHTML = zones.map(z => {
+    const gvs = calcGVS(z);
+    const s = getStatus(gvs);
+    const colors = { critical: ['#3a0a0a','#ff5e5e'], high: ['#3a2a0a','#f5a623'], medium: ['#0a2a1a','#00e5a0'], watch: ['#0a1232','#6c8fff'] };
+    const [bg, tc] = colors[s];
+    return `<div class="heat-cell" style="background:${bg};border:1px solid ${tc}30;position:relative;" title="${z.name}: ${gvs.toFixed(1)}" onclick="showNotif('${z.name} — GVS ${gvs.toFixed(1)} — ${z.muni}')">
+      <div class="heat-cell-name" style="color:${tc}cc;font-size:9px;">${z.name.split(' ').slice(0,2).join(' ')}</div>
+      <div class="heat-cell-val" style="color:${tc};">${gvs.toFixed(1)}</div>
+    </div>`;
+  }).join('');
+}
+
+// ============================
+// MAP
+// ============================
+function initMap() {
+  if (!document.getElementById('leaflet-map') || document.getElementById('leaflet-map')._leaflet_id) {
+    if (leafletMap) { leafletMap.invalidateSize(); updateMapMarkers(); }
+    return;
+  }
+  const city = getCity();
+  leafletMap = L.map('leaflet-map', { zoomControl: true, attributionControl: false }).setView([city.lat, city.lng], 11);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 18 }).addTo(leafletMap);
+  updateMapMarkers();
+}
+
+function updateMapMarkers() {
+  if (!leafletMap) return;
+  leafletMarkers.forEach(m => m.remove());
+  leafletMarkers = [];
+  const zones = getZones();
+  document.getElementById('map-marker-count').textContent = zones.length;
+  zones.forEach(z => {
+    const gvs = calcGVS(z);
+    const s = getStatus(gvs);
+    const col = statusColor(s);
+    const icon = L.divIcon({
+      className: 'custom-marker',
+      html: `<div style="width:${10+gvs}px;height:${10+gvs}px;border-radius:50%;background:${col};border:2px solid rgba(255,255,255,0.5);box-shadow:0 0 8px ${col}66;cursor:pointer;"></div>`,
+      iconSize: [20, 20], iconAnchor: [10, 10]
+    });
+    const marker = L.marker([z.lat, z.lng], { icon }).addTo(leafletMap);
+    marker.bindPopup(`<div style="background:#1f232d;color:#eef0f5;border:1px solid #333;border-radius:8px;padding:12px;min-width:160px;font-family:DM Sans,sans-serif;">
+      <div style="font-weight:600;font-size:13px;margin-bottom:6px;">${z.name}</div>
+      <div style="font-size:11px;color:#8b92a5;margin-bottom:4px;">${z.area}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
+        <div><div style="font-size:9px;color:#555f75;text-transform:uppercase;">GVS</div><div style="font-size:16px;font-weight:700;color:${col};">${gvs.toFixed(1)}</div></div>
+        <div><div style="font-size:9px;color:#555f75;text-transform:uppercase;">₹/sqft</div><div style="font-size:14px;font-weight:600;color:#eef0f5;">₹${z.price.toLocaleString()}</div></div>
+      </div>
+      <div style="margin-top:8px;font-size:10px;color:#8b92a5;">${z.muni}</div>
+    </div>`, { className: 'dark-popup' });
+    leafletMarkers.push(marker);
+  });
+  const bounds = L.latLngBounds(zones.map(z => [z.lat, z.lng]));
+  leafletMap.fitBounds(bounds, { padding: [30, 30] });
+}
+
+// ============================
+// TRENDS
+// ============================
+function renderTrends() {
+  const zones = [...getZones()].sort((a,b)=>calcGVS(b)-calcGVS(a)).slice(0,5);
+  const quarters = ['Q1 24','Q2 24','Q3 24','Q4 24','Q1 25','Q2 25'];
+  const colors = ['#00e5a0','#6c8fff','#f5a623','#ff5e5e','#a78bfa'];
+
+  if (trendChartInst) trendChartInst.destroy();
+  trendChartInst = new Chart(document.getElementById('trend-chart'), {
+    type: 'line',
+    data: {
+      labels: quarters,
+      datasets: zones.map((z,i) => ({
+        label: z.name, data: z.prices,
+        borderColor: colors[i], backgroundColor: colors[i]+'18',
+        tension: 0.4, fill: true, pointRadius: 3, pointHoverRadius: 6,
+        borderWidth: 2
+      }))
+    },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+      scales: { y:{ticks:{callback:v=>'₹'+(v/1000).toFixed(0)+'k',color:'#8b92a5',font:{size:10}},grid:{color:'rgba(255,255,255,0.05)'}},
+        x:{ticks:{color:'#8b92a5',font:{size:10}},grid:{display:false}} } }
+  });
+
+  // Legend
+  document.getElementById('trend-legend').innerHTML = zones.map((z,i)=>`<span class="legend-item"><span class="legend-dot" style="background:${colors[i]};"></span>${z.name.split(' ').slice(0,2).join(' ')}</span>`).join('');
+
+  if (yieldChartInst) yieldChartInst.destroy();
+  yieldChartInst = new Chart(document.getElementById('yield-chart'), {
+    type: 'bar',
+    data: {
+      labels: getZones().map(z=>z.name.split(' ').slice(0,2).join(' ')),
+      datasets: [{ label:'Yield gap', data: getZones().map(z=>+(z.yld-3.5).toFixed(2)),
+        backgroundColor: getZones().map(z=>z.yld>5.5?'#00e5a0':z.yld>4.5?'#f5a623':'#ff5e5e') }]
+    },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+      scales:{y:{ticks:{callback:v=>'+'+v+'%',color:'#8b92a5',font:{size:10}},grid:{color:'rgba(255,255,255,0.05)'}},
+        x:{ticks:{color:'#8b92a5',font:{size:9},maxRotation:35},grid:{display:false}}} }
+  });
+
+  if (deltaChartInst) deltaChartInst.destroy();
+  deltaChartInst = new Chart(document.getElementById('delta-chart'), {
+    type: 'scatter',
+    data: {
+      datasets: [{ label:'Zones', data: getZones().map(z=>({x:z.price/1000,y:z.yld,r:calcGVS(z)*3})),
+        backgroundColor: getZones().map(z=>statusColor(getStatus(calcGVS(z)))+'aa'), pointRadius:8 }]
+    },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+      scales:{x:{title:{display:true,text:'Price (₹ thousands/sqft)',color:'#8b92a5',font:{size:10}},ticks:{color:'#8b92a5',font:{size:10}},grid:{color:'rgba(255,255,255,0.05)'}},
+        y:{title:{display:true,text:'Rental yield %',color:'#8b92a5',font:{size:10}},ticks:{color:'#8b92a5',font:{size:10}},grid:{color:'rgba(255,255,255,0.05)'}}} }
+  });
+}
+
+// ============================
+// INFRA
+// ============================
+function renderInfra() {
+  const typeF = document.getElementById('infra-type')?.value || 'all';
+  let data = INFRA_DATA.filter(i=>i.city===currentCity);
+  if (typeF !== 'all') data = data.filter(i=>i.type===typeF);
+  const impactColor = {Critical:'var(--critical)',High:'var(--high)',Medium:'var(--medium)'};
+  document.getElementById('infra-list-full').innerHTML = data.length ? data.map(inf=>`
+    <div class="infra-row">
+      <div class="infra-icon" style="background:var(--bg3);font-size:18px;">${inf.icon}</div>
+      <div class="infra-body">
+        <div class="infra-title">${inf.zone} — ${inf.type}</div>
+        <div class="infra-desc">${inf.desc}</div>
+        <div class="infra-meta">
+          <span class="infra-budget">${inf.budget}</span>
+          <span class="infra-date">${inf.date}</span>
+          <span style="color:${impactColor[inf.impact]};">${inf.impact} impact</span>
+        </div>
+      </div>
+    </div>`).join('') : '<div style="padding:20px;text-align:center;color:var(--text3);font-size:12px;">No infrastructure data for this filter</div>';
+}
+
+function renderInfraChart() {
+  const data = INFRA_DATA.filter(i=>i.city===currentCity);
+  const types = [...new Set(data.map(i=>i.type))];
+  const budgets = types.map(t => data.filter(i=>i.type===t).reduce((a,i)=>{
+    const num = parseFloat(i.budget.replace(/[₹,Cr]/g,'').trim())||0; return a+num;
+  },0));
+  if (infraChartInst) infraChartInst.destroy();
+  infraChartInst = new Chart(document.getElementById('infra-chart'),{
+    type:'bar',
+    data:{labels:types,datasets:[{label:'Budget (₹ Cr)',data:budgets,backgroundColor:['#6c8fff','#00e5a0','#f5a623','#ff5e5e','#a78bfa']}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{y:{ticks:{callback:v=>v>=1000?'₹'+(v/1000).toFixed(0)+'K Cr':'₹'+v+' Cr',color:'#8b92a5',font:{size:10}},grid:{color:'rgba(255,255,255,0.05)'}},
+        x:{ticks:{color:'#8b92a5',font:{size:10}},grid:{display:false}}} }
+  });
+}
+
+// ============================
+// RADAR
+// ============================
+function renderRadar() {
+  const zones = [...getZones()].sort((a,b)=>calcGVS(b)-calcGVS(a)).slice(0,3);
+  const labels = ['Municipal Infra','Market Sentiment','Rental Absorption','Listing Density','Price Momentum'];
+  const colors = ['#00e5a0','#6c8fff','#f5a623'];
+  if (radarChartInst) radarChartInst.destroy();
+  radarChartInst = new Chart(document.getElementById('radar-chart'),{
+    type:'radar',
+    data:{labels,datasets:zones.map((z,i)=>({
+      label:z.name, data:[z.infra,z.market,z.rental,z.listing,calcGVS(z)],
+      borderColor:colors[i], backgroundColor:colors[i]+'22', pointBackgroundColor:colors[i], borderWidth:2
+    }))},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#8b92a5',font:{size:10}}}},
+      scales:{r:{ticks:{backdropColor:'transparent',color:'#555f75',font:{size:9}},grid:{color:'rgba(255,255,255,0.08)'},pointLabels:{color:'#8b92a5',font:{size:10}},suggestedMin:0,suggestedMax:10}}}
+  });
+}
+
+// ============================
+// GVS DIST CHART
+// ============================
+function renderGVSDist() {
+  const zones = getZones();
+  const brackets = ['0–4','4–6','6–7','7–8','8–9','9–10'];
+  const counts = [
+    zones.filter(z=>calcGVS(z)<4).length,
+    zones.filter(z=>calcGVS(z)>=4&&calcGVS(z)<6).length,
+    zones.filter(z=>calcGVS(z)>=6&&calcGVS(z)<7).length,
+    zones.filter(z=>calcGVS(z)>=7&&calcGVS(z)<8).length,
+    zones.filter(z=>calcGVS(z)>=8&&calcGVS(z)<9).length,
+    zones.filter(z=>calcGVS(z)>=9).length,
+  ];
+  if (gvsDistChartInst) gvsDistChartInst.destroy();
+  gvsDistChartInst = new Chart(document.getElementById('gvs-dist-chart'),{
+    type:'bar',
+    data:{labels:brackets,datasets:[{data:counts,backgroundColor:['#6c8fff33','#6c8fff55','#f5a62333','#f5a62366','#ff5e5e55','#ff5e5e'],borderColor:['#6c8fff','#6c8fff','#f5a623','#f5a623','#ff5e5e','#ff5e5e'],borderWidth:1}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{y:{ticks:{stepSize:1,color:'#8b92a5',font:{size:10}},grid:{color:'rgba(255,255,255,0.05)'}},
+        x:{ticks:{color:'#8b92a5',font:{size:10}},grid:{display:false}}} }
+  });
+}
+
+function renderSourcePie() {
+  if (sourcePieChartInst) sourcePieChartInst.destroy();
+  sourcePieChartInst = new Chart(document.getElementById('source-pie-chart'),{
+    type:'doughnut',
+    data:{labels:['Municipal Infra','Market Sentiment','Rental Absorption','Listing Density'],
+      datasets:[{data:[weights.infra,weights.market,weights.rental,weights.listing],
+        backgroundColor:['#00e5a0','#6c8fff','#f5a623','#ff5e5e'],
+        borderColor:'#111318', borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{labels:{color:'#8b92a5',font:{size:10}}}}}
+  });
+}
+
+// ============================
+// COMPARE
+// ============================
+function renderCompareSelector() {
+  const zones = getZones();
+  document.getElementById('compare-selector').innerHTML = zones.map(z=>{
+    const sel = selectedZones.includes(z.name);
+    return `<button class="btn btn-sm ${sel?'btn-accent':''}" onclick="toggleCompareZone('${z.name}')">${z.name.split(' ').slice(0,2).join(' ')}</button>`;
+  }).join('');
+  renderCompareTable();
+}
+
+function toggleCompareZone(name) {
+  if (selectedZones.includes(name)) selectedZones = selectedZones.filter(z=>z!==name);
+  else if (selectedZones.length < 4) selectedZones.push(name);
+  else { showNotif('Max 4 zones for comparison'); return; }
+  renderCompareSelector();
+  renderCompareRadar();
+}
+
+function renderCompareTable() {
+  const zones = selectedZones.length ? getZones().filter(z=>selectedZones.includes(z.name)) : getZones().slice(0,3);
+  const h = getHorizon();
+  const factors = [
+    {key:'gvs',label:'GVS Score',fn:z=>calcGVS(z).toFixed(1)},
+    {key:'price',label:'₹/sqft',fn:z=>'₹'+z.price.toLocaleString()},
+    {key:'yld',label:'Rental yield',fn:z=>z.yld+'%'},
+    {key:'appreciation',label:`${h}M Appreciation`,fn:z=>'+'+(z.appreciation[h]||'—')+'%'},
+    {key:'infra',label:'Infra score',fn:z=>z.infra.toFixed(1)},
+    {key:'market',label:'Market score',fn:z=>z.market.toFixed(1)},
+    {key:'rental',label:'Rental score',fn:z=>z.rental.toFixed(1)},
+    {key:'status',label:'Status',fn:z=>`<span class="${badgeClass(getStatus(calcGVS(z)))}">${getStatus(calcGVS(z)).toUpperCase()}</span>`},
+  ];
+  document.getElementById('compare-table').innerHTML = `
+    <thead><tr><th>Factor</th>${zones.map(z=>`<th>${z.name}</th>`).join('')}</tr></thead>
+    <tbody>${factors.map(f=>`<tr><td style="color:var(--text3)">${f.label}</td>${zones.map(z=>`<td class="number">${f.fn(z)}</td>`).join('')}</tr>`).join('')}</tbody>
+  `;
+}
+
+function renderCompareRadar() {
+  const zones = selectedZones.length ? getZones().filter(z=>selectedZones.includes(z.name)) : getZones().slice(0,3);
+  const labels = ['Municipal Infra','Market Sentiment','Rental Score','Listing Density','GVS'];
+  const colors = ['#00e5a0','#6c8fff','#f5a623','#ff5e5e'];
+  if (compareRadarInst) compareRadarInst.destroy();
+  compareRadarInst = new Chart(document.getElementById('compare-radar'),{
+    type:'radar',
+    data:{labels,datasets:zones.map((z,i)=>({
+      label:z.name,data:[z.infra,z.market,z.rental,z.listing,calcGVS(z)],
+      borderColor:colors[i%4],backgroundColor:colors[i%4]+'20',pointBackgroundColor:colors[i%4],borderWidth:2
+    }))},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#8b92a5',font:{size:11}}}},
+      scales:{r:{ticks:{backdropColor:'transparent',color:'#555f75',font:{size:9}},grid:{color:'rgba(255,255,255,0.08)'},pointLabels:{color:'#8b92a5',font:{size:10}},suggestedMin:0,suggestedMax:10}}}
+  });
+}
+
+// ============================
+// WEIGHTS
+// ============================
+function renderWeightSliders() {
+  const items = [
+    {key:'infra',label:'Municipal Infrastructure',desc:'Government tender signals & CLU changes'},
+    {key:'market',label:'Market Sentiment',desc:'99acres / MagicBricks listing activity'},
+    {key:'rental',label:'Rental Absorption',desc:'Actual residency demand & population shift'},
+    {key:'listing',label:'Listing Density',desc:'Developer activity & supply saturation'},
+  ];
+  document.getElementById('weight-sliders').innerHTML = items.map(item=>`
+    <div class="weight-row">
+      <div class="weight-label">
+        <span>${item.label}<br><span style="font-size:10px;color:var(--text3);">${item.desc}</span></span>
+        <span class="weight-val" id="wv-${item.key}">${weights[item.key]}%</span>
+      </div>
+      <input type="range" min="5" max="60" step="1" value="${weights[item.key]}" oninput="updateWeight('${item.key}',this.value)" />
+    </div>
+  `).join('');
+  updateWeightTotal();
+  renderWeightPreview();
+}
+
+function updateWeight(key, val) {
+  weights[key] = parseInt(val);
+  document.getElementById('wv-'+key).textContent = val+'%';
+  updateWeightTotal();
+  renderWeightPreview();
+}
+
+function updateWeightTotal() {
+  const total = Object.values(weights).reduce((a,b)=>a+b,0);
+  const el = document.getElementById('weight-total');
+  el.textContent = total+'%';
+  el.style.color = total === 100 ? 'var(--green)' : 'var(--red)';
+}
+
+function renderWeightPreview() {
+  const zones = [...getZones()].map(z=>({...z,gvs:calcGVS(z)})).sort((a,b)=>b.gvs-a.gvs).slice(0,5);
+  document.getElementById('weight-preview').innerHTML = zones.map((z,i)=>{
+    const s = getStatus(z.gvs);
+    return `<div class="zone-row">
+      <div class="zone-rank">${i+1}</div>
+      <div style="flex:1"><div class="zone-name">${z.name}</div></div>
+      <div class="zone-bar-wrap"><div class="zone-bar" style="width:${z.gvs*10}%;background:${statusColor(s)}"></div></div>
+      <div class="zone-score" style="color:${statusColor(s)}">${z.gvs.toFixed(1)}</div>
+    </div>`;
+  }).join('');
+}
+
+function resetWeights() {
+  weights = {infra:35,market:30,rental:20,listing:15};
+  renderWeightSliders();
+  showNotif('Weights reset to defaults');
+}
+
+function setWeights(i,m,r,l) {
+  weights = {infra:i,market:m,rental:r,listing:l};
+  renderWeightSliders();
+}
+
+function applyWeights() {
+  const total = Object.values(weights).reduce((a,b)=>a+b,0);
+  if (total !== 100) { showNotif('Weights must total 100% — currently '+total+'%'); return; }
+  renderAll();
+  showNotif('GVS recalculated with new weights!');
+}
+
+// ============================
+// CITY CHANGE
+// ============================
+function onCityChange() {
+  currentCity = document.getElementById('city-sel').value;
+  selectedZones = [];
+  renderAll();
+  document.getElementById('overview-city-sub').textContent = getCity().name + ' — ' + getHorizon() + '-month investment horizon';
+  if (leafletMap) { leafletMap.remove(); leafletMap = null; }
+  showNotif('Switched to ' + getCity().name);
+}
+
+function recalcGVS() {
+  renderAll();
+  document.getElementById('overview-city-sub').textContent = getCity().name + ' — ' + getHorizon() + '-month investment horizon';
+}
+
+function renderAll() {
+  renderKPIs();
+  renderOverviewZones();
+  renderHotspotList();
+  renderGVSDist();
+  renderSourcePie();
+  renderWeightSliders();
+}
+
+// ============================
+// UTILS
+// ============================
+function showNotif(msg) {
+  const n = document.getElementById('notif');
+  document.getElementById('notif-text').textContent = msg;
+  n.classList.add('show');
+  setTimeout(()=>n.classList.remove('show'), 3000);
+}
+
+function simulateRefresh() {
+  showNotif('Fetching latest municipal data & market feeds…');
+  setTimeout(()=>showNotif('Data refreshed — 3 new signals detected'), 1800);
+}
+
+function exportData() {
+  const zones = getZones();
+  const h = getHorizon();
+  const csv = ['Zone,Area,GVS,Status,Price,Yield,Appreciation'].concat(
+    zones.map(z=>`${z.name},${z.area},${calcGVS(z).toFixed(1)},${getStatus(calcGVS(z))},${z.price},${z.yld},${z.appreciation[h]||''}`)
+  ).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = `UGI_${getCity().name.replace(/\s+/g,'_')}_${h}M.csv`;
+  a.click();
+  showNotif('Report exported as CSV');
+}
+
+function updateTime() {
+  document.getElementById('update-time').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN', {hour:'2-digit',minute:'2-digit'});
+}
+
+// ============================
+// LOADING
+// ============================
+const loadSteps = ['Connecting to municipal portals…','Fetching 99acres & MagicBricks data…','Running GVS correlation model…','Mapping infrastructure pipeline…','Dashboard ready'];
+let loadIdx = 0;
+const loadInterval = setInterval(()=>{
+  if(loadIdx < loadSteps.length) document.getElementById('load-step').textContent = loadSteps[loadIdx++];
+},320);
+
+window.addEventListener('load', ()=>{
+  setTimeout(()=>{
+    clearInterval(loadInterval);
+    const overlay = document.getElementById('loading');
+    overlay.style.opacity = '0';
+    setTimeout(()=>overlay.style.display='none', 500);
+    renderAll();
+    updateTime();
+    setInterval(updateTime, 60000);
+  }, 1900);
+});
+</script>
+</body>
+</html>
